@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MedEquip App – Medical Equipment Maintenance Tracker</title>
+<meta name="description" content="Free web app to track hospital equipment, service history and upcoming maintenance.">
+<style>
+:root{--bg:#f6f8fa;--card:#fff;--tx:#1c2430;--mu:#5f6b7a;--bd:#dde3ea;--ac:#0b7a75;--acx:#fff;--ok:#1a7f4b;--okb:#dff3e8;--wn:#9a6700;--wnb:#fff1cc;--er:#b42318;--erb:#fde4e1;--in:#175cd3;--inb:#e1ecfd;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--card:#18212b;--tx:#e6ebf1;--mu:#9aa7b6;--bd:#2a3644;--ac:#3cc4bb;--acx:#07201e;--ok:#5fd394;--okb:#12301f;--wn:#f0c25a;--wnb:#392b0a;--er:#ff8a7e;--erb:#3d1714;--in:#8ab4ff;--inb:#14274a}}
+:root[data-theme="dark"]{--bg:#10161d;--card:#18212b;--tx:#e6ebf1;--mu:#9aa7b6;--bd:#2a3644;--ac:#3cc4bb;--acx:#07201e;--ok:#5fd394;--okb:#12301f;--wn:#f0c25a;--wnb:#392b0a;--er:#ff8a7e;--erb:#3d1714;--in:#8ab4ff;--inb:#14274a}
+html{color-scheme:light dark;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:0}header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sub{color:var(--mu);font-size:.85rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px}.stat b{display:block;font-size:1.6rem}.stat span{color:var(--mu);font-size:.8rem}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+.tabs button{border-radius:8px 8px 0 0}.tabs button.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--bd);vertical-align:top}th{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
+tr:last-child td{border-bottom:0}
+.b{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.75rem;font-weight:600}
+.ok{background:var(--okb);color:var(--ok)}.wn{background:var(--wnb);color:var(--wn)}.er{background:var(--erb);color:var(--er)}.in{background:var(--inb);color:var(--in)}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:18px;width:min(460px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+label{display:block;font-size:.8rem;color:var(--mu);margin-top:10px}label input,label select,label textarea{width:100%;margin-top:3px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.mu{color:var(--mu)}small{font-size:.8rem}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><h1>🩺 MedEquip Maintenance Manager</h1><div class="sub">Track equipment, service history and upcoming maintenance</div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="index.html" style="align-self:center;color:var(--ac)">← Home</a><button id="exp">Export CSV</button><button id="prt">Print</button><button class="p" id="addEq">+ Add equipment</button></div>
+</header>
+<div class="stats" id="stats"></div>
+<div class="tabs"><button id="t1" class="on">Equipment</button><button id="t2">Maintenance log</button></div>
+<div class="bar" style="margin-top:10px">
+ <input id="q" placeholder="Search name, ID, department…" style="flex:1;min-width:200px">
+ <select id="f"><option value="">All statuses</option><option>Overdue</option><option>Due soon</option><option>OK</option><option>Under repair</option><option>Retired</option></select>
+</div>
+<div class="tw" id="view"></div>
+<p class="sub">Data is saved in this browser only. Due soon = within 30 days.</p>
+</main>
+
+<dialog id="dEq"><form method="dialog" id="fEq"><h3 style="margin:0">Add equipment</h3>
+<label>Name<input name="name" required></label>
+<label>Department<input name="dept" required></label>
+<label>Location / room<input name="loc"></label>
+<label>Serial number<input name="serial"></label>
+<label>Installed / last serviced<input type="date" name="inst" required></label>
+<label>Service interval (days)<input type="number" name="int" min="1" value="180" required></label>
+<div class="row"><button type="button" data-x="dEq">Cancel</button><button class="p">Save</button></div></form></dialog>
+
+<dialog id="dLog"><form method="dialog" id="fLog"><h3 style="margin:0" id="lt">Log maintenance</h3>
+<input type="hidden" name="eq">
+<label>Date<input type="date" name="date" required></label>
+<label>Type<select name="type"><option>Preventive</option><option>Corrective repair</option><option>Calibration</option><option>Safety inspection</option></select></label>
+<label>Technician<input name="tech" required></label>
+<label>Cost (₹)<input type="number" name="cost" min="0" value="0"></label>
+<label>Notes<textarea name="notes" rows="3"></textarea></label>
+<label>Equipment status after service<select name="status"><option>Operational</option><option>Under repair</option><option>Retired</option></select></label>
+<div class="row"><button type="button" data-x="dLog">Cancel</button><button class="p">Save record</button></div></form></dialog>
+
+<script>
+const $=s=>document.querySelector(s), DAY=864e5;
+const today=()=>new Date().toISOString().slice(0,10);
+const addDays=(d,n)=>new Date(new Date(d).getTime()+n*DAY).toISOString().slice(0,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function seed(){const t=today();return{eq:[
+{id:'EQ-1001',name:'Ventilator Servo-i',dept:'ICU',loc:'ICU Bay 3',serial:'SV-88421',inst:addDays(t,-200),int:180,status:'Operational'},
+{id:'EQ-1002',name:'Defibrillator LIFEPAK 15',dept:'Emergency',loc:'Trauma Room 1',serial:'LP-20931',inst:addDays(t,-90),int:120,status:'Operational'},
+{id:'EQ-1003',name:'MRI Scanner 1.5T',dept:'Radiology',loc:'MRI Suite',serial:'MR-55012',inst:addDays(t,-150),int:180,status:'Under repair'},
+{id:'EQ-1004',name:'Infusion Pump B. Braun',dept:'Ward 4',loc:'Nursing Station',serial:'IP-30077',inst:addDays(t,-60),int:90,status:'Operational'}],
+logs:[{id:1,eq:'EQ-1003',date:addDays(t,-5),type:'Corrective repair',tech:'R. Kumar',cost:42000,notes:'Gradient coil fault, awaiting part.'},
+{id:2,eq:'EQ-1002',date:addDays(t,-90),type:'Preventive',tech:'S. Iyer',cost:3500,notes:'Battery and pad check.'}]}}
+let S;try{S=JSON.parse(localStorage.getItem('mem'))}catch(e){}
+if(!S||!S.eq)S=seed();
+const save=()=>{try{localStorage.setItem('mem',JSON.stringify(S))}catch(e){}};
+let tab=1;
+function info(e){
+ const ls=S.logs.filter(l=>l.eq===e.id).map(l=>l.date).sort();
+ const last=ls.length?ls[ls.length-1]:e.inst, next=addDays(last,e.int), diff=Math.round((new Date(next)-new Date(today()))/DAY);
+ let st='OK',cl='ok';
+ if(e.status==='Retired'){st='Retired';cl='in'}
+ else if(e.status==='Under repair'){st='Under repair';cl='wn'}
+ else if(diff<0){st='Overdue';cl='er'}
+ else if(diff<=30){st='Due soon';cl='wn'}
+ return{last,next,diff,st,cl}}
+function render(){
+ const rows=S.eq.map(e=>({e,i:info(e)}));
+ $('#stats').innerHTML=[['Total equipment',rows.length],['Overdue',rows.filter(r=>r.i.st==='Overdue').length],['Due within 30 days',rows.filter(r=>r.i.st==='Due soon').length],['Under repair',rows.filter(r=>r.i.st==='Under repair').length]].map(a=>`<div class="stat"><b>${a[1]}</b><span>${a[0]}</span></div>`).join('');
+ $('#t1').className=tab==1?'on':'';$('#t2').className=tab==2?'on':'';
+ const q=$('#q').value.toLowerCase(),f=$('#f').value;
+ if(tab==1){
+  const r=rows.filter(x=>(!f||x.i.st===f)&&(x.e.name+x.e.id+x.e.dept+x.e.loc).toLowerCase().includes(q));
+  $('#view').innerHTML=`<table><tr><th>ID</th><th>Equipment</th><th>Department</th><th>Last service</th><th>Next due</th><th>Status</th><th></th></tr>`+
+  (r.map(({e,i})=>`<tr><td>${esc(e.id)}</td><td><b>${esc(e.name)}</b><br><small class="mu">${esc(e.loc)} · S/N ${esc(e.serial)}</small></td><td>${esc(e.dept)}</td><td>${i.last}</td><td>${i.next}<br><small class="mu">${i.diff<0?-i.diff+' days overdue':'in '+i.diff+' days'}</small></td><td><span class="b ${i.cl}">${i.st}</span></td><td><button class="p" data-log="${esc(e.id)}">Log service</button></td></tr>`).join('')||`<tr><td colspan="7" class="mu">No equipment found.</td></tr>`)+`</table>`;
+ }else{
+  const L=S.logs.filter(l=>{const e=S.eq.find(x=>x.id===l.eq);return(l.type+l.tech+l.notes+l.eq+(e?e.name:'')).toLowerCase().includes(q)}).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#view').innerHTML=`<table><tr><th>Date</th><th>Equipment</th><th>Type</th><th>Technician</th><th>Cost</th><th>Notes</th></tr>`+
+  (L.map(l=>{const e=S.eq.find(x=>x.id===l.eq);return`<tr><td>${l.date}</td><td>${esc(e?e.name:l.eq)}<br><small class="mu">${esc(l.eq)}</small></td><td>${esc(l.type)}</td><td>${esc(l.tech)}</td><td>₹${Number(l.cost).toLocaleString('en-IN')}</td><td>${esc(l.notes)}</td></tr>`}).join('')||`<tr><td colspan="6" class="mu">No records.</td></tr>`)+`</table>`;
+ }}
+$('#t1').onclick=()=>{tab=1;render()};$('#t2').onclick=()=>{tab=2;render()};
+$('#q').oninput=render;$('#f').onchange=render;
+$('#addEq').onclick=()=>{$('#fEq').reset();$('#fEq').inst.value=today();$('#dEq').showModal()};
+document.addEventListener('click',ev=>{
+ const x=ev.target.dataset.x;if(x)$('#'+x).close();
+ const id=ev.target.dataset.log;if(id){const e=S.eq.find(z=>z.id===id),f=$('#fLog');f.reset();f.eq.value=id;f.date.value=today();f.status.value=e.status;$('#lt').textContent='Log maintenance: '+e.name;$('#dLog').showModal()}});
+$('#fEq').onsubmit=ev=>{const d=Object.fromEntries(new FormData(ev.target));
+ const n=Math.max(1000,...S.eq.map(e=>+e.id.split('-')[1]))+1;
+ S.eq.push({id:'EQ-'+n,name:d.name,dept:d.dept,loc:d.loc,serial:d.serial,inst:d.inst,int:+d.int,status:'Operational'});save();render()};
+$('#fLog').onsubmit=ev=>{const d=Object.fromEntries(new FormData(ev.target));
+ S.logs.push({id:Date.now(),eq:d.eq,date:d.date,type:d.type,tech:d.tech,cost:+d.cost||0,notes:d.notes});
+ S.eq.find(e=>e.id===d.eq).status=d.status;save();render()};
+$('#prt').onclick=()=>window.print();
+$('#exp').onclick=()=>{const h=['Asset ID','Name','Department','Location','Serial','Last service','Next due','Status'];
+ const r=S.eq.map(e=>{const i=info(e);return[e.id,e.name,e.dept,e.loc,e.serial,i.last,i.next,i.st]});
+ const csv=[h,...r].map(x=>x.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='equipment-'+today()+'.csv';l.click();URL.revokeObjectURL(u)};
+render();
+</script>
+</body>
+</html>
